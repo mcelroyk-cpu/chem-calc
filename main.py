@@ -1,5 +1,6 @@
 
 from dataclasses import dataclass, field
+from bakery import assert_equal
 from drafter import *
 
 
@@ -43,6 +44,14 @@ class ChemicalCompound:
 
 def create_compounds():
 
+    """
+    Build the list of supported chemical compounds and calculate each molar mass.
+
+    Args:
+
+    Returns:
+        list[ChemicalCompound]: The supported compounds with calculated molar masses.
+    """
     compounds = [
         ChemicalCompound(
             "Water", "H2O",
@@ -220,6 +229,16 @@ COMPOUND_NAMES = [
 
 def find_compound(state, name):
 
+    """
+    Find a compound by its name. Returns the matching ChemicalCompound, or None when no match exists.
+
+    Args:
+        state: The current application state.
+        name: The compound name to search for.
+
+    Returns:
+        ChemicalCompound | None: The matching compound, or None if it is not found.
+    """
     for compound in state.compounds:
         if compound.name == name:
             return compound
@@ -229,11 +248,29 @@ def find_compound(state, name):
 
 def add_history(state, description):
 
+    """
+    Add one completed calculation description to the application's history.
+
+    Args:
+        state: The current application state.
+        description: The calculation result to save.
+
+    Returns:
+        None: This function updates the supplied state or adds page content.
+    """
     state.history.append(description)
 
 
 def get_header():
 
+    """
+    Create the shared title and introduction components used at the top of calculator pages.
+
+    Args:
+
+    Returns:
+        list: Drafter components for the shared page header.
+    """
     return [
         Text(
             "Chemistry Calculation Assistant",
@@ -247,6 +284,26 @@ def get_header():
     ]
 
 
+def get_step_components(message: str) -> list:
+    """
+    Turn a calculation explanation into separate lines on the results page.
+
+    Args:
+        message: The calculation steps, separated by newline characters.
+
+    Returns:
+        list: Drafter Text and LineBreak components, one for each step.
+    """
+    components = []
+
+    for step in message.split("\n"):
+        if step != "":
+            components.append(Text(step))
+            components.append(LineBreak())
+
+    return components
+
+
 # ==================================================
 # SECTION 5: HOME PAGE
 # ==================================================
@@ -254,6 +311,15 @@ def get_header():
 @route
 def index(state: State):
 
+    """
+    Display the home page with links to the calculators and chemistry libraries.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     return Page(state, [
         Text(
             "Chemistry Calculation Assistant",
@@ -266,19 +332,29 @@ def index(state: State):
             "the chemistry libraries."
         ),
 
-        Text("Calculators", size=22, bold=True),
+        LineBreak(),
+        Text("Calculators:", size=22, bold=True),
+        LineBreak(),
 
-        Link("Molar Mass Calculator", "molar_mass_page"),
-        Link("Molarity Calculator", "/molarity"),
-        Link("Mole Conversion Calculator", "/mole-conversion"),
-        Link("Stoichiometry Calculator", "/stoichiometry"),
-        Link("Dilution Calculator", "/dilution"),
+        Button("Molar Mass Calculator", "molar_mass_page"),
+        LineBreak(),
+        Button("Molarity Calculator", "/molarity"),
+        LineBreak(),
+        Button("Mole Conversion Calculator", "/mole-conversion"),
+        LineBreak(),
+        Button("Stoichiometry Calculator", "/stoichiometry"),
+        LineBreak(),
+        Button("Dilution Calculator", "/dilution"),
+        LineBreak(),
 
         Text("Chemistry Libraries", size=22, bold=True),
-
-        Link("Compound Library", "/compounds"),
-        Link("Element Library", "/elements"),
-        Link("Calculation History", "/history")
+        LineBreak(),
+        Button("Compound Library", "/compounds"),
+        LineBreak(),
+        Button("Element Library", "/elements"),
+        LineBreak(),
+        Button("Calculation History", "/history"),
+        LineBreak()
     ])
 
 
@@ -289,6 +365,15 @@ def index(state: State):
 @route
 def molar_mass_page(state: State):
 
+    """
+    Display the molar mass calculator and its compound selection input.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     return Page(state, [
         *get_header(),
 
@@ -310,7 +395,7 @@ def molar_mass_page(state: State):
         Text(state.result),
         Text(state.message),
 
-        Link("Home", "index")
+        Button("Home", "index")
     ])
 
 
@@ -320,6 +405,16 @@ def molar_mass_result_page(
     compound_choice: str
 ):
 
+    """
+    Calculate the selected compound's molar mass and display the result page.
+
+    Args:
+        state: The current application state.
+        compound_choice: The selected compound, reaction, reactant, or product name.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     state.compound_choice = compound_choice
 
     state = do_calculate_molar_mass(state)
@@ -330,15 +425,24 @@ def molar_mass_result_page(
         Text("Molar Mass Result", size=24, bold=True),
 
         Text(state.result),
-        Text(state.message),
+        *get_step_components(state.message),
 
-        Link("Calculate Again", "molar_mass_page"),
-        Link("Home", "index")
+        Button("Calculate Again", "molar_mass_page"),
+        Button("Home", "index")
     ])
 
 
 def do_calculate_molar_mass(state):
 
+    """
+    Calculate a compound's molar mass from its elements and atom counts.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        State: The updated application state, including the result or an error message.
+    """
     compound = find_compound(
         state,
         state.compound_choice
@@ -350,8 +454,9 @@ def do_calculate_molar_mass(state):
         return state
 
     total_mass = 0
-    explanation = "Molar mass calculation: "
+    explanation = "Molar mass calculation:"
 
+    step_number = 1
     for element in compound.elements:
 
         element_mass = (
@@ -361,13 +466,20 @@ def do_calculate_molar_mass(state):
         total_mass += element_mass
 
         explanation += (
-            str(element.atom_count)
+            "\nStep "
+            + str(step_number)
+            + ": "
+            + element.name
+            + ": "
+            + str(element.atom_count)
             + " x "
             + str(element.atomic_mass)
             + " = "
             + str(round(element_mass, 4))
-            + "; "
+            + " g/mol"
         )
+
+        step_number += 1
 
     state.result = (
         compound.name
@@ -380,7 +492,7 @@ def do_calculate_molar_mass(state):
 
     state.message = (
         explanation
-        + "Add the individual element contributions."
+        + "\nAdd the individual element contributions to get the total molar mass."
     )
 
     add_history(state, state.result)
@@ -395,6 +507,15 @@ def do_calculate_molar_mass(state):
 @route("/molarity")
 def molarity_page(state: State):
 
+    """
+    Display the molarity calculator form.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     return Page(state, [
         *get_header(),
 
@@ -424,7 +545,7 @@ def molarity_page(state: State):
         Text(state.result),
         Text(state.message),
 
-        Link("Home", "index")
+        Button("Home", "index")
     ])
 
 
@@ -437,6 +558,19 @@ def molarity_result_page(
     molarity_target: str
 ):
 
+    """
+    Read the submitted molarity values, calculate the selected unknown, and display the result.
+
+    Args:
+        state: The current application state.
+        moles_input: A numeric value supplied as text by the form.
+        volume_input: A numeric value supplied as text by the form.
+        molarity_input: A numeric value supplied as text by the form.
+        molarity_target: The selected unit or value to calculate.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     state.moles_input = moles_input
     state.volume_input = volume_input
     state.molarity_input = molarity_input
@@ -450,15 +584,24 @@ def molarity_result_page(
         Text("Molarity Result", size=24, bold=True),
 
         Text(state.result),
-        Text(state.message),
+        *get_step_components(state.message),
 
-        Link("Calculate Again", "/molarity"),
-        Link("Home", "index")
+        Button("Calculate Again", "/molarity"),
+        Button("Home", "index")
     ])
 
 
 def do_calculate_molarity(state):
 
+    """
+    Calculate molarity, moles, or volume using M = n / V. Invalid or missing inputs produce an error message.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        State: The updated application state, including the result or an error message.
+    """
     try:
 
         target = state.molarity_target
@@ -563,6 +706,15 @@ def do_calculate_molarity(state):
 @route("/mole-conversion")
 def mole_conversion_page(state: State):
 
+    """
+    Display the form for converting between grams, milligrams, kilograms, and moles.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     return Page(state, [
         *get_header(),
 
@@ -603,7 +755,7 @@ def mole_conversion_page(state: State):
         Text(state.result),
         Text(state.message),
 
-        Link("Home", "index")
+        Button("Home", "index")
     ])
 
 
@@ -616,6 +768,19 @@ def mole_conversion_result_page(
     ending_unit: str
 ):
 
+    """
+    Read the submitted conversion choices, perform the conversion, and display the result.
+
+    Args:
+        state: The current application state.
+        compound_choice: The selected compound, reaction, reactant, or product name.
+        quantity: A numeric value supplied as text by the form.
+        starting_unit: The selected unit or value to calculate.
+        ending_unit: The selected unit or value to calculate.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     state.compound_choice = compound_choice
     state.quantity = quantity
     state.starting_unit = starting_unit
@@ -629,15 +794,24 @@ def mole_conversion_result_page(
         Text("Conversion Result", size=24, bold=True),
 
         Text(state.result),
-        Text(state.message),
+        *get_step_components(state.message),
 
-        Link("Convert Again", "/mole-conversion"),
-        Link("Home", "index")
+        Button("Convert Again", "/mole-conversion"),
+        Button("Home", "index")
     ])
 
 
 def do_convert_moles(state):
 
+    """
+    Convert a quantity between mass units and moles using the selected compound's molar mass.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        State: The updated application state, including the result or an error message.
+    """
     try:
 
         quantity = float(state.quantity)
@@ -859,6 +1033,15 @@ REACTIONS = {
 
 @route("/stoichiometry")
 def stoichiometry_page(state: State):
+    """
+    Display the reaction, reactant, product, and reactant-mass selections.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     reaction = REACTIONS[state.reaction_choice]
 
     return Page(state, [
@@ -886,13 +1069,23 @@ def stoichiometry_page(state: State):
         Text(state.result),
         Text(state.message),
 
-        Link("Home", "index")
+        Button("Home", "index")
     ])
 @route
 def load_stoichiometry_reaction(
     state: State,
     reaction_choice: str
 ):
+    """
+    Load a reaction and reset the reactant and product choices to valid options for it.
+
+    Args:
+        state: The current application state.
+        reaction_choice: The selected compound, reaction, reactant, or product name.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     state.reaction_choice = reaction_choice
 
     # Get the reactants and products for the newly selected reaction
@@ -917,6 +1110,19 @@ def stoichiometry_result_page(
     reactant_mass: str
 ):
 
+    """
+    Read the submitted reaction information, calculate theoretical yield, and display the result.
+
+    Args:
+        state: The current application state.
+        reaction_choice: The selected compound, reaction, reactant, or product name.
+        reactant_choice: The selected compound, reaction, reactant, or product name.
+        product_choice: The selected compound, reaction, reactant, or product name.
+        reactant_mass: A numeric value supplied as text by the form.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     state.reaction_choice = reaction_choice
     state.reactant_choice = reactant_choice
     state.product_choice = product_choice
@@ -930,15 +1136,24 @@ def stoichiometry_result_page(
         Text("Stoichiometry Result", size=24, bold=True),
 
         Text(state.result),
-        Text(state.message),
+        *get_step_components(state.message),
 
-        Link("Calculate Again", "/stoichiometry"),
-        Link("Home", "index")
+        Button("Calculate Again", "/stoichiometry"),
+        Button("Home", "index")
     ])
 
 
 def do_calculate_stoichiometry(state):
 
+    """
+    Calculate theoretical product mass from reactant mass and the balanced equation's mole ratio.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        State: The updated application state, including the result or an error message.
+    """
     try:
 
         mass = float(state.reactant_mass)
@@ -1029,6 +1244,15 @@ def do_calculate_stoichiometry(state):
 @route("/dilution")
 def dilution_page(state: State):
 
+    """
+    Display the dilution form for solving one missing value in M1 * V1 = M2 * V2.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     return Page(state, [
         *get_header(),
 
@@ -1074,7 +1298,7 @@ def dilution_page(state: State):
         Text(state.result),
         Text(state.message),
 
-        Link("Home", "index")
+        Button("Home", "index")
     ])
 
 
@@ -1088,6 +1312,20 @@ def dilution_result_page(
     dilution_target: str
 ):
 
+    """
+    Read the dilution inputs, calculate the selected unknown, and display the result.
+
+    Args:
+        state: The current application state.
+        dilution_m1: A numeric value supplied as text by the form.
+        dilution_v1: A numeric value supplied as text by the form.
+        dilution_m2: A numeric value supplied as text by the form.
+        dilution_v2: A numeric value supplied as text by the form.
+        dilution_target: The selected unit or value to calculate.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     state.dilution_m1 = dilution_m1
     state.dilution_v1 = dilution_v1
     state.dilution_m2 = dilution_m2
@@ -1102,15 +1340,24 @@ def dilution_result_page(
         Text("Dilution Result", size=24, bold=True),
 
         Text(state.result),
-        Text(state.message),
+        *get_step_components(state.message),
 
-        Link("Calculate Again", "/dilution"),
-        Link("Home", "index")
+        Button("Calculate Again", "/dilution"),
+        Button("Home", "index")
     ])
 
 
 def do_calculate_dilution(state):
 
+    """
+    Calculate one missing concentration or volume using M1 * V1 = M2 * V2.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        State: The updated application state, including the result or an error message.
+    """
     try:
 
         target = state.dilution_target
@@ -1206,29 +1453,31 @@ def do_calculate_dilution(state):
 
 @route("/compounds")
 def compounds_page(state: State):
+    """
+    Display the compound library with each compound in its own clearly spaced section.
 
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page showing compound names, formulas, molar masses, and types.
+    """
     content = [
         *get_header(),
-
-        Text("Chemical Compound Library", size=24, bold=True)
+        Text("Chemical Compound Library", size=24, bold=True),
+        Text("Each compound is listed separately so its information is easy to scan.")
     ]
 
     for compound in state.compounds:
-
+        content.append(Text(compound.name, size=20, bold=True))
+        content.append(Text("Formula: " + compound.formula))
         content.append(
-            Text(
-                compound.name
-                + " | "
-                + compound.formula
-                + " | "
-                + str(round(compound.molar_mass, 4))
-                + " g/mol | "
-                + compound.compound_type
-            )
+            Text("Molar mass: " + str(round(compound.molar_mass, 4)) + " g/mol")
         )
+        content.append(Text("Type: " + compound.compound_type))
+        content.append(HorizontalRule())
 
-    content.append(Link("Home", "index"))
-
+    content.append(Button("Home", "index"))
     return Page(state, content)
 
 
@@ -1238,35 +1487,33 @@ def compounds_page(state: State):
 
 @route("/elements")
 def elements_page(state: State):
+    """
+    Display each unique element in a separate, clearly spaced section.
 
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page showing element names, symbols, and atomic masses.
+    """
     content = [
         *get_header(),
-
-        Text("Element Library", size=24, bold=True)
+        Text("Element Library", size=24, bold=True),
+        Text("Each element has its own section. Repeated elements are shown only once.")
     ]
 
     displayed_symbols = []
 
     for compound in state.compounds:
-
         for element in compound.elements:
-
             if element.symbol not in displayed_symbols:
-
                 displayed_symbols.append(element.symbol)
+                content.append(Text(element.name, size=20, bold=True))
+                content.append(Text("Symbol: " + element.symbol))
+                content.append(Text("Atomic mass: " + str(element.atomic_mass)))
+                content.append(HorizontalRule())
 
-                content.append(
-                    Text(
-                        element.name
-                        + " ("
-                        + element.symbol
-                        + ") | Atomic Mass: "
-                        + str(element.atomic_mass)
-                    )
-                )
-
-    content.append(Link("Home", "index"))
-
+    content.append(Button("Home", "index"))
     return Page(state, content)
 
 
@@ -1277,6 +1524,15 @@ def elements_page(state: State):
 @route("/history")
 def history_page(state: State):
 
+    """
+    Display the calculations saved during the current application session.
+
+    Args:
+        state: The current application state.
+
+    Returns:
+        Page: The Drafter page to display.
+    """
     content = [
         *get_header(),
 
@@ -1293,8 +1549,9 @@ def history_page(state: State):
 
         for calculation in state.history:
             content.append(Text(calculation))
+            content.append(LineBreak())
 
-    content.append(Link("Home", "index"))
+    content.append(Button("Home", "index"))
 
     return Page(state, content)
 
@@ -1303,4 +1560,114 @@ def history_page(state: State):
 # SECTION 14: START APPLICATION
 # ==================================================
 
+
+
+# ==================================================
+# SECTION 15: UNIT TESTS
+# ==================================================
+
+def test_create_compounds():
+    """Check that the compound library calculates known molar masses."""
+    compounds = create_compounds()
+    assert_equal(len(compounds), 10)
+    assert_equal(round(compounds[0].molar_mass, 3), 18.015)
+    assert_equal(round(compounds[1].molar_mass, 3), 44.009)
+
+
+def test_find_compound():
+    """Check that searching finds a known compound and handles an unknown name."""
+    state = State()
+    assert_equal(find_compound(state, "Water").formula, "H2O")
+    assert_equal(find_compound(state, "Unobtainium"), None)
+
+
+def test_calculate_molar_mass():
+    """Check the molar mass result for water and an invalid compound selection."""
+    state = State()
+    state.compound_choice = "Water"
+    do_calculate_molar_mass(state)
+    assert_equal(state.result, "Water (H2O): 18.015 g/mol")
+    assert_equal(len(state.history), 1)
+
+    state.compound_choice = "Not a compound"
+    do_calculate_molar_mass(state)
+    assert_equal(state.result, "")
+    assert_equal(state.message, "Please select a valid compound.")
+
+
+def test_calculate_molarity():
+    """Check M = n / V and the handling of a zero volume."""
+    state = State()
+    state.molarity_target = "Molarity"
+    state.moles_input = "2"
+    state.volume_input = "1"
+    do_calculate_molarity(state)
+    assert_equal(state.result, "Molarity = 2.0 mol/L")
+
+    state.volume_input = "0"
+    do_calculate_molarity(state)
+    assert_equal(state.result, "")
+    assert_equal("valid numbers" in state.message, True)
+
+
+def test_convert_moles():
+    """Check that 18.015 grams of water converts to approximately one mole."""
+    state = State()
+    state.compound_choice = "Water"
+    state.quantity = "18.015"
+    state.starting_unit = "Grams"
+    state.ending_unit = "Moles"
+    do_convert_moles(state)
+    assert_equal(state.result, "1.0 Moles")
+
+
+def test_stoichiometry():
+    """Check the theoretical yield from two grams of hydrogen in water formation."""
+    state = State()
+    state.reaction_choice = "Water Formation"
+    state.reactant_choice = "Hydrogen"
+    state.product_choice = "Water"
+    state.reactant_mass = "2.016"
+    do_calculate_stoichiometry(state)
+    assert_equal(state.result, "Theoretical yield of Water: 18.015 grams")
+
+
+def test_dilution():
+    """Check the final concentration calculation using M1 * V1 = M2 * V2."""
+    state = State()
+    state.dilution_target = "Final Concentration"
+    state.dilution_m1 = "2"
+    state.dilution_v1 = "1"
+    state.dilution_v2 = "2"
+    do_calculate_dilution(state)
+    assert_equal(state.result, "Final Concentration = 1.0 M")
+
+
+# Run the tests when the program starts. If a test fails, assert_equal
+# reports the mismatch before the Drafter website starts.
+test_create_compounds()
+test_find_compound()
+test_calculate_molar_mass()
+test_calculate_molarity()
+test_convert_moles()
+test_stoichiometry()
+test_dilution()
+
+
+# ==================================================
+# SECTION 16: WEBSITE APPEARANCE
+# ==================================================
+
+# Use a soft, colorful theme and make text easier to read.
+set_website_title("Chemistry Calculation Assistant")
+set_website_style("sakura")
+add_website_css("body", "font-family: Trebuchet MS, Arial, sans-serif; line-height: 1.6;")
+add_website_css("a", "font-weight: bold;")
+
+
+# ==================================================
+# SECTION 17: START APPLICATION
+# ==================================================
+
 start_server(State())
+
